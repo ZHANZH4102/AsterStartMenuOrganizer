@@ -29,7 +29,10 @@ partial class MenuApp
         {
             var path = Path.Combine(dir, file + ".lnk");
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-            dynamic shortcut = shell.CreateShortcut(path);
+            // WScript.Shell may replace Chinese characters with '?' on English runners.
+            // Save under an ASCII name and let .NET apply the Unicode fixture name.
+            string temporary = Path.Combine(root, Guid.NewGuid().ToString("N") + ".lnk");
+            dynamic shortcut = shell.CreateShortcut(temporary);
             shortcut.TargetPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Aster.exe");
             if (file.Contains("帮助"))
                 shortcut.IconLocation = Path.Combine(Environment.SystemDirectory, "shell32.dll") + ",23";
@@ -38,6 +41,8 @@ partial class MenuApp
             if (file.Contains("卸载"))
                 shortcut.IconLocation = Path.Combine(Environment.SystemDirectory, "shell32.dll") + ",131";
             shortcut.Save();
+            File.Move(temporary, path);
+            Require(File.Exists(path), "Unicode shortcut name was not preserved");
         }
 
         return Group.Read(root, "所有用户", dir);
