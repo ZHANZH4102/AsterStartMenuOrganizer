@@ -4,9 +4,17 @@
 
 [English](README_EN.md) · [更新日志](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [MIT](LICENSE)
 
-把常用程序从 Windows 开始菜单的子文件夹里提到外层，少点一次就能启动。Aster 只整理开始菜单中的文件和文件夹，不会卸载应用。
-
 **0.1.0 Beta** · Windows x64 · .NET Framework 4.8 · 中文界面 · 可免安装使用
+
+## 为什么点了应用名称，却只展开了文件夹？
+
+在 Windows 11 的“所有应用”列表里，有些软件会把主程序、帮助、设置和卸载入口放进同一个文件夹。比如，点击 **Aster Studio**，展开的是同名文件夹。要启动程序，还得在里面找到 **Aster Studio** 再点一次。
+
+![Windows 11 开始菜单示意图。整理前先展开文件夹，再点击 Aster Studio。整理后只需点击一次。](docs/images/win11-zh.png)
+
+用 Aster 选中要保留的主程序快捷方式，整理后就能在“所有应用”列表里**点一次直接启动**。原文件夹会连同其中的其他内容一起移入回收站，应用本身仍然保留。
+
+## 在 Aster 中选择要保留的快捷方式
 
 ![选择 Aster Studio 主程序，保留一个快捷方式](docs/images/organize.png)
 
