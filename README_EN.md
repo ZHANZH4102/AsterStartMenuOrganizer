@@ -4,9 +4,17 @@
 
 [简体中文](README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-Move the shortcuts you use to the top level of the Windows Start Menu. Aster works on Start Menu files and folders. It does not uninstall applications.
-
 **0.1.0 Beta** · Windows x64 · .NET Framework 4.8 · Chinese UI · Portable
+
+## Why does clicking an app’s name open a folder?
+
+Some installers group the launcher, Help, Settings and Uninstall shortcuts in one folder. In the Windows 11 All apps list, clicking **Aster Studio** opens that folder. To launch the app, you have to find **Aster Studio** again and click a second time.
+
+![Windows 11 Start menu illustration. Before organizing, expand the folder and click Aster Studio. Afterwards, launch it with one click.](docs/images/win11-en.png)
+
+Select the launcher you want to keep in Aster. After organizing, you can **launch it with one click** from All apps. The original folder and its contents go to the Recycle Bin. The application stays installed.
+
+## Choose which shortcuts to keep
 
 ![Keeping the Aster Studio launcher](docs/images/organize.png)
 
