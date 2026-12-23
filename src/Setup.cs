@@ -16,7 +16,7 @@ class Setup
     public Setup(string programs, string menu, string exe)
     {
         if (string.IsNullOrEmpty(programs) || string.IsNullOrEmpty(menu))
-            throw new IOException("找不到系统安装目录。");
+            throw new IOException(Lang.Text("NoPath"));
         Target = Path.Combine(programs, Name, "Aster.exe");
         Link = Path.Combine(menu, Name + ".lnk");
         source = exe;
@@ -34,7 +34,7 @@ class Setup
                 {
                     link.TargetPath = Target;
                     link.WorkingDirectory = Path.GetDirectoryName(Target);
-                    link.Description = "Aster 开始菜单整理器";
+                    link.Description = Lang.Text("Title");
                     link.IconLocation = Target + ",0";
                     link.Save();
                 }
@@ -56,12 +56,27 @@ class Setup
     {
         try
         {
-            return File.Exists(Target) && File.Exists(Link) && Shortcut(Link, false);
+            return File.Exists(Target) && File.Exists(Link) && Shortcut(Link, false) && SameExecutable(source, Target);
         }
         catch
         {
             return false;
         }
+    }
+
+    internal static bool SameExecutable(string first, string second)
+    {
+        return new FileInfo(first).Length == new FileInfo(second).Length &&
+            History.HashFile(first) == History.HashFile(second);
+    }
+
+    internal void RemovePortable(string path)
+    {
+        if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(Target), StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
+            !Installed() || !SameExecutable(path, Target))
+            throw new IOException(Lang.Text("TargetChanged"));
+        File.Delete(path);
     }
 
     public void Install()
@@ -75,24 +90,21 @@ class Setup
         {
             Group.Check(Link);
             if (!Shortcut(Link, false))
-                throw new IOException("已有同名快捷方式指向其他程序，已停止安装。");
+                throw new IOException(Lang.Text("LinkConflict"));
         }
 
-        if (File.Exists(Target))
-        {
-            Group.Check(Target);
-            if (!File.ReadAllBytes(Target).SequenceEqual(File.ReadAllBytes(source)))
-                throw new IOException("安装目录中已有不同版本，请先检查 " + Target);
-        }
-        else
+        bool replace = File.Exists(Target);
+        if (replace) Group.Check(Target);
+        if (!replace || !SameExecutable(Target, source))
         {
             string tmp = Path.Combine(dir, Guid.NewGuid() + ".tmp");
             File.Copy(source, tmp, false);
             try
             {
                 if (!File.ReadAllBytes(source).SequenceEqual(File.ReadAllBytes(tmp)))
-                    throw new IOException("程序复制校验失败。");
-                File.Move(tmp, Target);
+                    throw new IOException(Lang.Text("ExeError"));
+                if (replace) File.Replace(tmp, Target, null);
+                else File.Move(tmp, Target);
             }
             finally
             {
@@ -101,23 +113,37 @@ class Setup
             }
         }
 
-        if (!File.Exists(Link))
-        {
-            string tmp = Path.Combine(Path.GetDirectoryName(Link), Guid.NewGuid() + ".lnk");
-            try
-            {
-                if (!Shortcut(tmp, true) || !Shortcut(tmp, false))
-                    throw new IOException("快捷方式校验失败。");
-                File.Move(tmp, Link);
-            }
-            finally
-            {
-                if (File.Exists(tmp))
-                    File.Delete(tmp);
-            }
-        }
-
+        EnsureShortcut(Link);
         if (!Installed())
-            throw new IOException("快捷方式创建失败，请检查开始菜单。");
+            throw new IOException(Lang.Text("LinkFailed"));
+    }
+
+    public void DesktopShortcut(string desktop)
+    {
+        if (string.IsNullOrEmpty(desktop)) throw new IOException(Lang.Text("NoPath"));
+        Group.Check(desktop);
+        EnsureShortcut(Path.Combine(desktop, Name + ".lnk"));
+    }
+
+    void EnsureShortcut(string path)
+    {
+        if (File.Exists(path))
+        {
+            Group.Check(path);
+            if (!Shortcut(path, false)) throw new IOException(Lang.Text("LinkConflict"));
+            return;
+        }
+        string tmp = Path.Combine(Path.GetDirectoryName(path), Guid.NewGuid() + ".lnk");
+        try
+        {
+            if (!Shortcut(tmp, true) || !Shortcut(tmp, false))
+                throw new IOException(Lang.Text("LinkError"));
+            File.Move(tmp, path);
+        }
+        finally
+        {
+            if (File.Exists(tmp))
+                File.Delete(tmp);
+        }
     }
 }

@@ -6,15 +6,21 @@ using System.Collections.Generic;
 class Group
 {
     public string Root, PathName, Scope;
+    // Keep Scope stable in ZIP paths even if the user changes language.
+    public string ScopeName
+    {
+        get { return Scope == "所有用户" ? Lang.Text("Common") : Scope == "当前用户" ? Lang.Text("Personal") : Scope; }
+    }
     public bool Direct, Discard;
     public List<string> Links = new List<string>(), Other = new List<string>();
     public HashSet<string> Picks = new HashSet<string>();
+    public List<string> Directories = new List<string>();
     public List<string> Stamp = new List<string>();
     public string Name
     {
         get
         {
-            return Direct ? "Programs 直属快捷方式" : Path.GetFileName(PathName);
+            return Direct ? Lang.Text("TopLevel") : Path.GetFileName(PathName);
         }
     }
 
@@ -45,7 +51,7 @@ class Group
     public static void Check(string p)
     {
         if ((File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("跳过链接或联接点 " + p);
+            throw new IOException(Lang.Text("SkipLink") + p);
     }
 
     public static Group Read(string root, string scope, string path)
@@ -68,7 +74,10 @@ class Group
     {
         Check(dir);
         if (!Direct)
+        {
+            Directories.Add(dir);
             Stamp.Add("D" + dir);
+        }
         foreach (string p in Directory.GetFiles(dir))
         {
             bool link = IsLink(p);
@@ -89,6 +98,6 @@ class Group
     public void Verify()
     {
         if (!Stamp.SequenceEqual(Read(Root, Scope, PathName).Stamp) || !Picks.IsSubsetOf(Links))
-            throw new IOException("目录内容有变化，请刷新后重选。");
+            throw new IOException(Lang.Text("FolderChanged"));
     }
 }

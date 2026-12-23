@@ -13,6 +13,9 @@ try {
         '/reference:System.IO.Compression.dll,Microsoft.CSharp.dll',
         '/reference:WindowsBase.dll,PresentationCore.dll,PresentationFramework.dll,System.Xaml.dll'
     )
+    foreach ($file in Get-ChildItem -LiteralPath src/i18n -Filter '*.txt') {
+        $flags += "/resource:src/i18n/$($file.Name),Aster.$($file.Name)"
+    }
     & $compiler @flags /target:winexe /out:out/Aster.exe 'src\*.cs'
     if ($LASTEXITCODE) { throw 'Aster build failed.' }
     if ($Test -or $Screenshots) {

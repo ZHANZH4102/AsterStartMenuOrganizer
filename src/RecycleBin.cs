@@ -48,7 +48,7 @@ static class Bin
             bool aborted;
             op.GetAnyOperationsAborted(out aborted);
             if (!guard.Recycled || aborted || File.Exists(p) || Directory.Exists(p))
-                throw new IOException("回收未完成，请检查原位置。");
+                throw new IOException(Lang.Text("RecycleError"));
         }
         finally
         {

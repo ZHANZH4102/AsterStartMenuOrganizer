@@ -65,27 +65,28 @@ partial class MenuApp
     }
 
     Setup setup = new Setup();
-    bool backup = true;
     [STAThread]
     static void Main(string[] args)
     {
         try
         {
+            Lang.Load();
             var a = new MenuApp();
             if (args.Length > 0 && args[0] != a.sid)
             {
-                MessageBox.Show("管理员账户与原账户不同，已停止，避免整理错误的用户目录。");
+                MessageBox.Show(Lang.Text("AccountError"));
                 return;
             }
 
             if (args.Length == 2 && args[1] == "install")
             {
                 if (!a.admin)
-                    throw new UnauthorizedAccessException("安装需要管理员权限。");
+                    throw new UnauthorizedAccessException(Lang.Text("NeedAdmin"));
                 a.setup.Install();
                 return;
             }
 
+            if (args.Length == 4 && args[1] == "installed") a.restart = args;
             a.Init();
             a.w.ContentRendered += a.Start;
             new Application().Run(a.w);
@@ -104,7 +105,14 @@ partial class MenuApp
         w.Activate();
         w.Topmost = false;
         w.Focus();
-        if (!admin && MessageBox.Show(w, "当前没有管理员权限，整理所有用户的开始菜单可能失败。\n\n是否以管理员身份重新打开？\n选择“否”可继续使用普通权限。", Setup.Name, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes && Elevate())
+        if (restart != null)
+        {
+            Load();
+            FinishRestart();
+            return;
+        }
+        if (!admin && Ask(Lang.Text("AdminPrompt"),
+            Lang.Text("Elevate"), Lang.Text("Standard")) && Elevate())
         {
             w.Close();
             return;
@@ -116,13 +124,18 @@ partial class MenuApp
     void InstallState()
     {
         Btn("Install").Visibility = setup.Installed() ? Visibility.Collapsed : Visibility.Visible;
-        Btn("Install").ToolTip = "复制到 " + setup.Target + "，并为所有用户添加开始菜单快捷方式。";
+        Btn("Install").ToolTip = Lang.Text("InstallPrefix") + setup.Target + Lang.Text("InstallSuffix");
     }
 
     async void Install(object sender, RoutedEventArgs args)
     {
         if (!CanReset())
             return;
+        var choice = MessageBox.Show(w, Lang.Text("DesktopPrompt") + "\n\n" +
+            Assembly.GetExecutingAssembly().Location, Lang.Text("Install"), MessageBoxButton.YesNoCancel,
+            MessageBoxImage.Question, MessageBoxResult.No);
+        if (choice == MessageBoxResult.Cancel) return;
+        ((Grid)w.Content).IsEnabled = false;
         Btn("Install").IsEnabled = false;
         try
         {
@@ -134,24 +147,24 @@ partial class MenuApp
                 {
                     if (child == null)
                         return;
-                    ((Grid)w.Content).IsEnabled = false;
                     await Task.Run(() => child.WaitForExit());
                     if (child.ExitCode != 0)
                         return;
                 }
             }
 
-            Load();
-            Label("Status").Text = "已安装，可在开始菜单搜索 Aster。";
+            if (choice == MessageBoxResult.Yes)
+                setup.DesktopShortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+            await RestartInstalled();
         }
         catch (System.ComponentModel.Win32Exception e)
         {
             if (e.NativeErrorCode != 1223)
-                MessageBox.Show(w, e.Message, "安装失败");
+                MessageBox.Show(w, e.Message, Lang.Text("InstallFailed"));
         }
         catch (Exception e)
         {
-            MessageBox.Show(w, e.Message, "安装失败");
+            MessageBox.Show(w, e.Message, Lang.Text("InstallFailed"));
         }
         finally
         {
@@ -168,14 +181,15 @@ partial class MenuApp
         }
         catch (Exception e)
         {
-            MessageBox.Show("未能提升权限，将继续以普通权限运行。\n" + e.Message);
+            MessageBox.Show(Lang.Text("ElevateError") + e.Message);
             return false;
         }
     }
 
     bool CanReset()
     {
-        return !groups.Any(g => g.Active) || MessageBox.Show(w, "将清空当前勾选，继续吗？", "开始菜单整理器", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+        return !groups.Any(g => g.Active) || Ask(Lang.Text("ResetQuestion"),
+            Lang.Text("Continue"), Lang.Text("Cancel"));
     }
 
     public void Init()
@@ -190,10 +204,14 @@ partial class MenuApp
         }
 
         Btn("Install").Click += Install;
-        InstallState();
+        Btn("History").Click += OpenHistory;
         Btn("About").Click += delegate
         {
-            MessageBox.Show(w, Setup.Name + "\n版本 0.1.0 Beta  ·  Windows x64\n\n整理开始菜单并保留常用快捷方式。\n\n安装位置\n" + setup.Target + "\n\n操作日志与可选 ZIP 备份\n" + History.Folder + "\n\n恢复时请按备份内的用户范围，将文件复制回对应的 Programs 目录。\n\n卸载时退出程序，删除上述安装文件及开始菜单中的 Aster 快捷方式即可。", "关于 Aster");
+            var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
+            MessageBox.Show(w, Setup.Name + "\n" + version + "  ·  Windows x64\n\n" +
+                Lang.Text("InstallPath") + "\n" + setup.Target + "\n\n" +
+                Lang.Text("HistoryPath") + "\n" + History.Folder + "\n\n" +
+                Lang.Text("Recovery"), Lang.Text("AboutTitle"));
         };
         w.Width = Math.Min(w.Width, SystemParameters.WorkArea.Width);
         w.Height = Math.Min(w.Height, SystemParameters.WorkArea.Height);
@@ -201,7 +219,6 @@ partial class MenuApp
         show = Part<CheckBox>("ShowRoot");
         showSystem = Part<CheckBox>("ShowSystem");
         discard = Part<CheckBox>("Discard");
-        Btn("Admin").Content = admin ? "管理员模式" : "以管理员身份打开";
         Btn("Admin").IsEnabled = !admin;
         Btn("Admin").Click += delegate
         {
@@ -265,6 +282,7 @@ partial class MenuApp
                 MessageBox.Show(w, e.Message);
             }
         };
+        ApplyLanguage();
     }
 
     public List<string> Scan()
@@ -299,7 +317,7 @@ partial class MenuApp
             }
             catch (Exception e)
             {
-                errors.Add(scope + " " + e.Message);
+                errors.Add((common ? Lang.Text("Common") : Lang.Text("Personal")) + " " + e.Message);
             }
         }
 
@@ -312,7 +330,7 @@ partial class MenuApp
         var errors = Scan();
         ListGroups();
         if (errors.Count > 0)
-            MessageBox.Show(w, string.Join("\n", errors), "以下位置已跳过");
+            MessageBox.Show(w, string.Join("\n", errors), Lang.Text("Skipped"));
     }
 
     public void ListGroups()
@@ -342,7 +360,8 @@ partial class MenuApp
             Render();
         }
 
-        Label("Stats").Text = visible.Count(x => !x.Direct) + " 个文件夹    ·    " + visible.Sum(x => x.Links.Count) + " 个快捷方式";
+        Label("Stats").Text = string.Format(Lang.Text("Stats"),
+            visible.Count(x => !x.Direct), visible.Sum(x => x.Links.Count));
     }
 
     void Update()
@@ -352,14 +371,15 @@ partial class MenuApp
             var g = (Group)item.Tag;
             var panel = new StackPanel();
             panel.Children.Add(new TextBlock { Text = g.Name, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeights.Medium });
-            panel.Children.Add(new TextBlock { FontSize = 12, Margin = new Thickness(0, 3, 0, 0), Foreground = g.Active ? Brushes.RoyalBlue : Brushes.SlateGray, Text = g.Scope + "   ·   " + g.Links.Count + " 项" + (g.Discard ? "   ·   整夹回收" : g.Active ? (g.Direct ? "   ·   回收 " : "   ·   保留 ") + g.Picks.Count : "") });
+            panel.Children.Add(new TextBlock { FontSize = 12, Margin = new Thickness(0, 3, 0, 0), Foreground = g.Active ? Brushes.RoyalBlue : Brushes.SlateGray, TextWrapping = TextWrapping.Wrap, Text = g.ScopeName + "   ·   " + g.Links.Count + Lang.Text("Total") + (g.Discard ? Lang.Text("Whole") : g.Active ? (g.Direct ? Lang.Text("BinMark") : Lang.Text("KeepMark")) + g.Picks.Count : "") });
             item.Content = icons.Row(g.PathName, panel, true);
         }
 
         int n = groups.Count(g => !g.Direct && g.Active), k = groups.Where(g => !g.Direct).Sum(g => g.Picks.Count), r = groups.Where(g => g.Direct).Sum(g => g.Picks.Count);
         Btn("Run").IsEnabled = Btn("Reset").IsEnabled = n + r > 0;
-        Label("Status").Text = n + r == 0 ? "未选择的文件夹保持原样，运行前可预览。" : "复制 " + k + " 项    ·    回收 " + n + " 个文件夹、" + r + " 个直属快捷方式";
-        Label("Count").Text = current == null ? "" : (current.Direct ? "待回收 " : "保留 ") + current.Picks.Count + " / " + current.Links.Count;
+        Label("Status").Text = n + r == 0 ? Lang.Text("Idle") :
+            string.Format(Lang.Text("Status"), k, n, r);
+        Label("Count").Text = current == null ? "" : (current.Direct ? Lang.Text("BinCount") : Lang.Text("KeepCount")) + current.Picks.Count + " / " + current.Links.Count;
     }
 
     void Render()
@@ -370,10 +390,14 @@ partial class MenuApp
         Part<ScrollViewer>("Scroll").ScrollToTop();
         discard.Visibility = Btn("All").Visibility = g == null || g.Direct ? Visibility.Collapsed : Visibility.Visible;
         Btn("Clear").Visibility = g == null ? Visibility.Collapsed : Visibility.Visible;
-        Label("Heading").Text = g == null ? "当前没有可显示的文件夹" : g.Name + "  ·  " + g.Scope;
+        Label("Heading").Text = g == null ? Lang.Text("Empty") : g.Name + "  ·  " + g.ScopeName;
         Label("Location").Text = g == null ? "" : g.PathName;
         int hidden = groups.Count(x => !x.Direct && !VisibleGroup(x));
-        Label("Tip").Text = g == null ? (hidden > 0 ? "已隐藏 " + hidden + " 个系统文件夹。勾选上方“显示系统文件夹”即可查看。也可以打开右侧开关查看 Programs 直属快捷方式。" : "可打开直属快捷方式开关，或点击“重新读取”。") : g.Direct ? "勾选要回收的直属快捷方式。关闭显示开关会清空这类选择。" : "勾选要保留的快捷方式。同名旧版会移入回收站并由新版本替换。复制到 Programs 后，原文件夹整体回收。";
+        Label("Tip").Text = g == null ? (hidden > 0 ?
+            string.Format(Lang.Text("Hidden"), hidden) :
+            Lang.Text("EmptyHint")) :
+            g.Direct ? Lang.Text("RootHint") :
+            Lang.Text("KeepHint");
         if (g != null)
         {
             discard.IsChecked = g.Discard;
@@ -404,9 +428,9 @@ partial class MenuApp
             }
 
             if (g.Links.Count == 0)
-                rows.Children.Add(new TextBlock { Text = "没有快捷方式", Margin = new Thickness(0, 14, 0, 0) });
+                rows.Children.Add(new TextBlock { Text = Lang.Text("NoShortcuts"), Margin = new Thickness(0, 14, 0, 0) });
             foreach (string p in g.Other)
-                rows.Children.Add(new TextBlock { Text = "随文件夹回收  ·  " + g.Relative(p), Foreground = Brushes.Sienna, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+                rows.Children.Add(new TextBlock { Text = Lang.Text("WithFolder") + g.Relative(p), Foreground = Brushes.Sienna, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
         }
 
         Update();
@@ -417,6 +441,8 @@ partial class MenuApp
         var d = new Window
         {
             Owner = w,
+            FlowDirection = w.FlowDirection,
+            Language = w.Language,
             Title = title,
             Width = Math.Min(750, w.Width),
             Height = Math.Min(540, w.Height),
@@ -428,7 +454,7 @@ partial class MenuApp
         {
             Margin = new Thickness(18)
         };
-        var buttons = new StackPanel
+        var buttons = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right
@@ -437,7 +463,7 @@ partial class MenuApp
         panel.Children.Add(buttons);
         var cancel = new Button
         {
-            Content = confirm ? "取消" : "关闭",
+            Content = confirm ? Lang.Text("Cancel") : Lang.Text("Close"),
             IsCancel = true,
             Padding = new Thickness(20, 7, 20, 7),
             Margin = new Thickness(8, 12, 0, 0)
@@ -445,17 +471,16 @@ partial class MenuApp
         buttons.Children.Add(cancel);
         if (confirm)
         {
-            var save = new CheckBox
+            var save = new TextBlock
             {
-                Content = "备份原文件为 ZIP",
-                IsChecked = backup,
+                Text = Lang.Text("BackupZip"),
                 VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = History.Folder
             };
             buttons.Children.Insert(0, save);
             var ok = new Button
             {
-                Content = "确认运行",
+                Content = Lang.Text("Confirm"),
                 Padding = cancel.Padding,
                 Margin = cancel.Margin,
                 Background = Brushes.RoyalBlue,
@@ -463,7 +488,6 @@ partial class MenuApp
             };
             ok.Click += delegate
             {
-                backup = save.IsChecked == true;
                 d.DialogResult = true;
             };
             buttons.Children.Add(ok);
@@ -477,61 +501,57 @@ partial class MenuApp
     void Execute()
     {
         var jobs = Job.Plan(groups.Where(VisibleGroup));
-        var b = new StringBuilder("写入 " + jobs.Sum(j => j.Copies.Count) + " 项，其中替换 " + jobs.Sum(j => j.Old.Count) + " 项。回收 " + jobs.Count(j => !j.G.Direct) + " 个文件夹，另回收 " + jobs.Where(j => j.G.Direct).Sum(j => j.Trash.Count) + " 个直属快捷方式。\n\n");
+        var b = new StringBuilder(string.Format(Lang.Text("Summary"),
+            jobs.Sum(j => j.Copies.Count), jobs.Sum(j => j.Old.Count), jobs.Count(j => !j.G.Direct), jobs.Where(j => j.G.Direct).Sum(j => j.Trash.Count))).AppendLine().AppendLine();
         foreach (var j in jobs)
         {
             var g = j.G;
-            b.AppendLine("【" + g.Scope + "】" + g.PathName);
-            if (g.Name.Equals("Startup", StringComparison.OrdinalIgnoreCase))
-                b.AppendLine("注意！整理启动文件夹会影响登录时自动运行的程序。");
+            b.AppendLine("【" + g.ScopeName + "】" + g.PathName);
+            if (g.Name.Equals("Startup", StringComparison.OrdinalIgnoreCase) || g.Name == "启动")
+                b.AppendLine(Lang.Text("StartupWarning"));
             if (!g.Direct)
             {
                 if (g.Other.Count > 0)
-                    b.AppendLine("注意！还包含 " + g.Other.Count + " 个非快捷方式文件，将一起回收。");
+                    b.AppendLine(Lang.Text("OtherPrefix") + g.Other.Count + Lang.Text("OtherSuffix"));
                 foreach (var c in j.Copies)
-                    b.AppendLine((j.Old.ContainsKey(c.Value) ? "  替换（旧版移入回收站）  " : "  复制  ") + g.Relative(c.Key) + " → " + c.Value);
-                b.AppendLine("  回收整个原文件夹（含子目录及上述原件）");
-                foreach (var p in g.Links.Except(g.Picks).Concat(g.Other))
-                    b.AppendLine("  仅回收  " + g.Relative(p));
+                    b.AppendLine((j.Old.ContainsKey(c.Value) ? Lang.Text("Replace") : Lang.Text("Copy")) + g.Relative(c.Key) + " → " + c.Value);
+                b.AppendLine(Lang.Text("RecycleAll"));
+                foreach (var p in g.Links.Except(g.Picks))
+                    b.AppendLine(Lang.Text("Only") + g.Relative(p));
+                foreach (var p in g.Other)
+                    b.AppendLine(Lang.Text("WithFolder") + g.Relative(p));
             }
             else
                 foreach (var p in j.Trash)
-                    b.AppendLine("  回收  " + g.Relative(p));
+                    b.AppendLine(Lang.Text("Recycle") + g.Relative(p));
             b.AppendLine();
         }
 
-        if (!Dialog("运行前确认", b.ToString(), true))
+        if (!Dialog(Lang.Text("Review"), b.ToString(), true))
             return;
         var log = new List<string>();
-        Directory.CreateDirectory(History.Folder);
-        string path = Path.Combine(History.Folder, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6));
-        if (backup)
-        {
-            try
-            {
-                History.Backup(jobs, path + ".zip");
-            }
-            catch (Exception e)
-            {
-                MessageBox.Show(w, "未执行整理。" + e.Message, "备份失败");
-                return;
-            }
-        }
-
-        Job.Run(jobs, Bin.Recycle, log);
-        if (backup)
-            log.Add("备份  " + path + ".zip");
+        string path = History.NewPath(History.Folder);
         try
         {
-            File.WriteAllLines(path + ".txt", log);
-            log.Add("日志  " + path + ".txt");
+            Job.BackupAndRun(jobs, path + ".zip", Bin.Recycle, log);
         }
         catch (Exception e)
         {
-            log.Add("日志保存失败  " + e.Message);
+            MessageBox.Show(w, Lang.Text("NoChanges") + e.Message, Lang.Text("BackupError"));
+            return;
+        }
+        log.Add(Lang.Text("Backup") + path + ".zip");
+        try
+        {
+            File.WriteAllLines(path + ".txt", log);
+            log.Add(Lang.Text("Log") + path + ".txt");
+        }
+        catch (Exception e)
+        {
+            log.Add(Lang.Text("LogError") + e.Message);
         }
 
         Load();
-        Dialog(log.Any(x => x.StartsWith("未完成")) ? "部分操作未完成，请检查已复制的文件" : "整理完成", string.Join("\n", log), false);
+        Dialog(log.Any(x => x.StartsWith(Lang.Text("FailedEntry"), StringComparison.Ordinal)) ? Lang.Text("Partial") : Lang.Text("Finished"), string.Join("\n", log), false);
     }
 }

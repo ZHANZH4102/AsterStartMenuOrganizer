@@ -1,7 +1,7 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Aster Start Menu Organizer  ·  开始菜单整理器" Width="980" Height="680" MinHeight="490" MinWidth="790" WindowStartupLocation="CenterScreen" Background="#F3F6FA" FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#182941">
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Aster Start Menu Organizer  ·  开始菜单整理器" Width="980" Height="680" MinHeight="490" MinWidth="790" WindowStartupLocation="CenterScreen" Background="#F3F6FA" FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#182941">
   <Window.Resources>
     <Style TargetType="Button">
-      <Setter Property="Padding" Value="16,9" />
+      <Setter Property="Padding" Value="12,9" />
       <Setter Property="Background" Value="#E7EDF5" />
       <Setter Property="Foreground" Value="#203856" />
       <Setter Property="Cursor" Value="Hand" />
@@ -52,17 +52,18 @@
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
     <DockPanel>
-      <Button DockPanel.Dock="Right" Name="Refresh" Content="重新读取" Margin="10,0,0,0" />
+      <Button DockPanel.Dock="Right" Name="Refresh" Margin="10,0,0,0" />
       <Button DockPanel.Dock="Right" Name="Admin" />
-      <Button DockPanel.Dock="Right" Name="About" Content="关于" Margin="0,0,8,0" />
-      <Button DockPanel.Dock="Right" Name="Install" Content="安装到本机" Foreground="#185CC8" Margin="0,0,8,0" />
+      <Button DockPanel.Dock="Right" Name="About" Margin="0,0,8,0" />
+      <Button DockPanel.Dock="Right" Name="Install" Foreground="#185CC8" Margin="0,0,8,0" />
+      <Button DockPanel.Dock="Right" Name="History" Foreground="#185CC8" Margin="0,0,8,0" />
       <Image Name="Brand" Width="37" Height="37" Margin="0,0,10,0" />
-      <TextBlock Text="Aster  开始菜单整理器" FontSize="21" FontWeight="Bold" VerticalAlignment="Center" />
+      <TextBlock Name="AppName" TextWrapping="Wrap" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
     </DockPanel>
     <DockPanel Grid.Row="1" Margin="0,18">
-      <CheckBox Name="ShowRoot" DockPanel.Dock="Right" VerticalContentAlignment="Center" Content="同时显示 Programs 直属快捷方式" />
-      <CheckBox Name="ShowSystem" DockPanel.Dock="Right" IsChecked="False" Margin="0,0,20,0" VerticalContentAlignment="Center" Content="显示系统文件夹" ToolTip="包括 Windows PowerShell、Windows 附件、Windows 工具、Windows 系统、辅助功能和启动。关闭时清空这些文件夹的选择。" />
-      <TextBlock Name="Stats" Foreground="#546781" />
+      <CheckBox Name="ShowRoot" DockPanel.Dock="Right" VerticalContentAlignment="Center" />
+      <CheckBox Name="ShowSystem" DockPanel.Dock="Right" IsChecked="False" Margin="0,0,20,0" VerticalContentAlignment="Center" />
+      <TextBlock Name="Stats" TextWrapping="Wrap" Foreground="#546781" />
     </DockPanel>
     <Grid Grid.Row="2">
       <Grid.ColumnDefinitions>
@@ -77,17 +78,17 @@
         <DockPanel>
           <StackPanel DockPanel.Dock="Top">
             <TextBlock Name="Heading" FontSize="19" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-            <TextBlock Name="Location" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,14" Foreground="#63758B" />
+            <TextBlock Name="Location" FlowDirection="LeftToRight" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,14" Foreground="#63758B" />
             <Border Background="#EFF6FF" Padding="12,9" CornerRadius="6">
               <TextBlock Name="Tip" Foreground="#235187" TextWrapping="Wrap" FontSize="13" />
             </Border>
             <DockPanel Margin="0,14,0,6">
-              <Button Name="Clear" Content="清空选择" DockPanel.Dock="Right" Padding="10,5" />
-              <Button Name="All" Content="全部保留" DockPanel.Dock="Right" Padding="10,5" Margin="0,0,8,0" />
+              <Button Name="Clear" DockPanel.Dock="Right" Padding="10,5" />
+              <Button Name="All" DockPanel.Dock="Right" Padding="10,5" Margin="0,0,8,0" />
               <TextBlock Name="Count" VerticalAlignment="Center" Foreground="#576983" />
             </DockPanel>
           </StackPanel>
-          <CheckBox Name="Discard" DockPanel.Dock="Bottom" Foreground="#AE442D" Margin="0,14,0,0" Content="不保留任何快捷方式，回收整个文件夹" />
+          <CheckBox Name="Discard" DockPanel.Dock="Bottom" Foreground="#AE442D" Margin="0,14,0,0" />
           <ScrollViewer VerticalScrollBarVisibility="Auto" Name="Scroll">
             <StackPanel Name="Rows" />
           </ScrollViewer>
@@ -95,8 +96,8 @@
       </Border>
     </Grid>
     <DockPanel Grid.Row="3" Margin="0,17,0,0">
-      <Button Name="Run" Content="运行" DockPanel.Dock="Right" Background="#185CC8" Foreground="White" Padding="36,11" />
-      <Button Name="Reset" Content="全部重置" DockPanel.Dock="Right" Margin="0,0,12,0" />
+      <Button Name="Run" DockPanel.Dock="Right" Background="#185CC8" Foreground="White" Padding="36,11" />
+      <Button Name="Reset" DockPanel.Dock="Right" Margin="0,0,12,0" />
       <TextBlock Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" />
     </DockPanel>
   </Grid>

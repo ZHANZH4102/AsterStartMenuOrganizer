@@ -12,10 +12,20 @@
 .\scripts\build.ps1 -Screenshots
 ```
 
-- The build calls the 64-bit .NET Framework C# compiler. Use C# 5-compatible syntax. The app bundles its XAML and icon.
+- The build calls the 64-bit .NET Framework C# compiler. Use C# 5-compatible syntax. The app embeds its XAML, icon and translation files.
 - `-Test` compiles the app and a separate STA runner. Tests create disposable fixtures under `out/test-*`, simulate recycling and verify selection, installation, replacement, backup, rollback and conflict handling. The tests never invoke the real Recycle Bin or install to Program Files.
-- `-Screenshots` also refreshes the two PNGs in `docs/images` with synthetic data. Use a Windows desktop with Chinese fonts and inspect both images before committing.
+- `-Screenshots` also refreshes six Chinese and English PNGs in `docs/images` with synthetic data. Use a Windows desktop with Chinese fonts and inspect all six images before committing. The four win11-*.png illustrations are maintained separately.
 - The optional `scripts/icon.ps1` regenerates the ICO from the PNG in `assets`. There is no need to rerun it for normal builds.
+
+## 参与翻译 · Translations
+
+1. 以 [en.txt](src/i18n/en.txt) 为模板，在 `src/i18n/` 添加以两位小写语言代码命名的 UTF-8 文本文件。也可以直接修改已有翻译。每行只翻译第一个等号后面的文字。
+2. 保留键名、`{0}` 等占位符、换行标记 `\n` 和首尾空格标记 `\s`。注意区分文件夹内的“保留”、直属快捷方式的“删除”和 ZIP 备份的“移入回收站”。
+3. 新增语言时，在 `tests/ViewTests.cs` 补充地区示例并更新语言数量。若新增从右向左书写的语言，请同步调整 `Lang.Rtl` 和布局测试。运行 `-Test`，并用对应 Windows 显示语言核对按钮、警告和恢复预览。
+
+Start with [en.txt](src/i18n/en.txt) and save a UTF-8 file named after the lowercase two-letter language code. Translate values only. Keep keys, placeholders, `\n` line breaks and `\s` spaces intact. Check that the wording distinguishes keeping a launcher, permanently deleting a shortcut and recycling a backup.
+
+The build automatically embeds each language file. Add a regional test case in `tests/ViewTests.cs`, update the language count and check `Lang.Rtl` for right-to-left scripts. Run `-Test` and review the UI under the corresponding Windows display language. Use synthetic data for screenshots.
 
 ## 代码导航 · Source map
 
@@ -23,10 +33,12 @@
 | --- | --- |
 | src/MenuApp.cs, src/Main.xaml | Window, selection state, preview and commands |
 | src/Group.cs, src/Job.cs | Scan, snapshot checks, planning and file operations |
-| src/RecycleBin.cs | Shell COM interfaces and permanent-delete guard |
-| src/Setup.cs, src/History.cs | Optional installation, ZIP backups and history location |
+| src/History.cs, src/HistoryWindow.cs | ZIP verification, history, restore plans and undo |
+| src/Setup.cs, src/Restart.cs | Installation, shortcuts, restart and portable EXE cleanup |
+| src/Language.cs, src/i18n/ | Display language detection, fallback and translations |
+| src/RecycleBin.cs | Shell recycling for backups and other files |
 | src/ShellIcons.cs | Background icon loading and cache |
-| tests/Tests.cs, tests/ViewTests.cs | File operations and WPF fixtures |
+| tests/ | Isolated file, restart, language, history and WPF tests |
 
 ## 提交改动 · Pull requests
 
